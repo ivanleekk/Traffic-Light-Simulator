@@ -78,7 +78,7 @@ static int nr_of_unhandled_cars() {
   return nr;
 }
 
-static int init_traffic_lights() {
+static void* init_traffic_lights() {
   for(int i = 0; i < 4; i++) {
     traffic_lights[i][0].exists = false;
   }
