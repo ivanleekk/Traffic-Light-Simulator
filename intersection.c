@@ -23,7 +23,6 @@
 
 // TODO: Global variables: mutexes, data structures, etc...
 static pthread_mutex_t t_light_mutex = PTHREAD_MUTEX_INITIALIZER;
-static pthread_mutex_t nr_cars_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 /* 
  * curr_car_arrivals[][][]
@@ -109,7 +108,10 @@ static void* manage_light(void* arg)
     sem_wait(&car_sem[arr[0]][arr[1]]);
 
   //  - lock the right mutex(es)
-
+    if(pthread_mutex_lock(&t_light_mutex) != 0){
+      perror("Locking of mutex failed\n");
+      exit(EXIT_FAILURE);
+    }
     
 
   //  - make the traffic light turn green
@@ -117,14 +119,16 @@ static void* manage_light(void* arg)
   
 
   //  - sleep for CROSS_TIME seconds
-
-
-
+    sleep(CROSS_TIME);
   //  - make the traffic light turn red
 
 
 
   //  - unlock the right mutex(es)
+    if(pthread_mutex_unlock(&t_light_mutex) != 0){
+      perror("Unlocking of mutex failed\n");
+      exit(EXIT_FAILURE);
+    }
   }
 
   
@@ -156,30 +160,45 @@ int main(int argc, char * argv[])
   {
     for (int j = 0; j < 4; j++)
     {
-      pthread_create(&t_lights[i][j], NULL, manage_light, (void*){i,j});
+      if(pthread_create(&t_lights[i][j], NULL, manage_light, (void*){i,j}) !=0 ){
+        perror("Creation of traffic light thread failed\n");
+        exit(EXIT_FAILURE);
+      }
     }
   }
 
   // TODO: create a thread that executes supply_cars()
   pthread_t sup_cars;
-  pthread_create(&sup_cars, NULL, supply_cars, NULL);
+  if(pthread_create(&sup_cars, NULL, supply_cars, NULL) != 0){
+    perror("Creation of the supply cars thread failed\n");
+    exit(EXIT_FAILURE);
+  }
 
   // TODO: wait for all threads to finish
  for (int i = 0; i < 4; i++)
   {
     for (int j = 0; j < 4; j++)
     {
-      pthread_join(&t_lights[i][j], NULL);
+      if(pthread_join(&t_lights[i][j], NULL) != 0){
+        perror("Joining of traffic light thread failed\n");
+        exit(EXIT_FAILURE);
+      }
     }
   }
-  pthread_join(&sup_cars, NULL);
+  if(pthread_join(&sup_cars, NULL) != 0){
+    perror("Joining of supply cars thread failed\n");
+    exit(EXIT_FAILURE);
+  }
 
   // destroy semaphores
   for (int i = 0; i < 4; i++)
   {
     for (int j = 0; j < 4; j++)
     {
-      sem_destroy(&car_sem[i][j]);
+      if(sem_destroy(&car_sem[i][j]) == -1){
+        perror("Semaphore destruction failed\n");
+        exit(EXIT_FAILURE);
+      }
     }
   }
 }
