@@ -100,7 +100,10 @@ int main(int argc, char * argv[])
   {
     for (int j = 0; j < 4; j++)
     {
-      sem_init(&car_sem[i][j], 0, 0);
+      if(sem_init(&car_sem[i][j], 0, 0) == -1){
+        perror("Semaphore initialization failed\n");
+        exit(EXIT_FAILURE);
+      }
     }
   }
 
@@ -108,23 +111,27 @@ int main(int argc, char * argv[])
   start_time();
   
   // TODO: create a thread per traffic light that executes manage_light
-  pthread_t t_light_east;
-  pthread_create(&t_light_east, NULL, manage_light, NULL);
-
-  pthread_t t_light_west;
-  pthread_create(&t_light_west, NULL, manage_light, NULL);
-
-  pthread_t t_light_south;
-  pthread_create(&t_light_south, NULL, manage_light, NULL);
+  pthread_t t_lights[4][4];
+  for (int i = 0; i < 4; i++)
+  {
+    for (int j = 0; j < 4; j++)
+    {
+      pthread_create(&t_lights[i][j], NULL, manage_light, (void*){i,j});
+    }
+  }
 
   // TODO: create a thread that executes supply_cars()
   pthread_t sup_cars;
-  pthread_create(&sup_cars, NULL,supply_cars, NULL);
+  pthread_create(&sup_cars, NULL, supply_cars, NULL);
 
   // TODO: wait for all threads to finish
-  pthread_join(&t_light_east, NULL);
-  pthread_join(&t_light_west, NULL);
-  pthread_join(&t_light_south, NULL);
+ for (int i = 0; i < 4; i++)
+  {
+    for (int j = 0; j < 4; j++)
+    {
+      pthread_join(&t_lights[i][j], NULL);
+    }
+  }
   pthread_join(&sup_cars, NULL);
 
   // destroy semaphores
