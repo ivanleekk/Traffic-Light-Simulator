@@ -83,7 +83,7 @@ static void* init_traffic_lights() {
     traffic_lights[i][0].exists = false;
   }
   for(int i = 1; i < 4; i++) {
-    for(int j = 0; j < 4;j++) {
+    for(int j = 0; j < 3;j++) {
       traffic_lights[j][i].exists = true;
       traffic_lights[i][j].color = 0; // red
       traffic_lights[i][j].side = i;
