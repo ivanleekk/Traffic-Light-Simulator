@@ -23,6 +23,7 @@
 
 // TODO: Global variables: mutexes, data structures, etc...
 static pthread_mutex_t t_light_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t nr_cars_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 /* 
  * curr_car_arrivals[][][]
@@ -42,6 +43,25 @@ static Car_Arrival curr_car_arrivals[4][4][20];
  * The two indices determine the entry lane: first index is Side, second index is Direction
  */
 static sem_t car_sem[4][4];
+
+/**
+ * nr_of_unhandled_cars()
+ * 
+ * This function returns the number of unhandled cars.
+ */
+static int nr_of_unhandled_cars() {
+  int nr = 0;
+  int * val;
+  for(int i = 0; i < 4; i++) {
+    for(int j = 0; j < 4; j++) {
+      sem_getvalue(&car_sem[i][j], val);
+      if(&val != 0) {
+        nr++;
+      }
+    }
+  }
+  return nr;
+}
 
 /*
  * supply_cars()
@@ -82,12 +102,32 @@ static void* manage_light(void* arg)
 {
   // TODO:
   // while not all arrivals have been handled, repeatedly:
+  int* arr = (int*) arg;
+  while(nr_of_unhandled_cars() != 0) {
   //  - wait for an arrival using the semaphore for this traffic light
+
+    sem_wait(&car_sem[arr[0]][arr[1]]);
+
   //  - lock the right mutex(es)
+
+    
+
   //  - make the traffic light turn green
+
+  
+
   //  - sleep for CROSS_TIME seconds
+
+
+
   //  - make the traffic light turn red
+
+
+
   //  - unlock the right mutex(es)
+  }
+
+  
 
   return(0);
 }
