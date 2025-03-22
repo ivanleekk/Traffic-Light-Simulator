@@ -31,6 +31,11 @@ typedef struct {
   Color color;
 }TrafficLight;
 
+typedef struct {
+    Side side;
+    Direction direction;
+} Lane;
+
 static pthread_mutex_t t_light_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 /**
@@ -66,11 +71,11 @@ static sem_t car_sem[4][4];
  */
 static int nr_of_unhandled_cars() {
   int nr = 0;
-  int * val;
+  int val;
   for(int i = 0; i < 4; i++) {
     for(int j = 0; j < 4; j++) {
-      sem_getvalue(&car_sem[i][j], val);
-      if(*val != 0) {
+      sem_getvalue(&car_sem[i][j], &val);
+      if(val != 0) {
         nr++;
       }
     }
@@ -134,14 +139,23 @@ static void* supply_cars()
  */
 static void* manage_light(void* arg)
 {
+    
   // TODO:
   // while not all arrivals have been handled, repeatedly:
   int* arr = (int*) arg;
+  //printf("Thread %d %d \t NrCars: %d \n",arr[0],arr[1],nr_of_unhandled_cars());
+  for(int i = 0; i < 4; i++) {
+    for(int j = 0; j < 4; j++) {
+      int val;
+      sem_getvalue(&car_sem[i][j], &val);
+      printf("sem_getvalue(%d,%d) = %d \n",i,j,val);
+    }
+  }
   while(nr_of_unhandled_cars() != 0) {
   //  - wait for an arrival using the semaphore for this traffic light
-
+    
     sem_wait(&car_sem[arr[0]][arr[1]]);
-
+    
   //  - lock the right mutex(es)
     if(pthread_mutex_lock(&t_light_mutex) != 0){
       perror("Locking of mutex failed\n");
@@ -196,7 +210,10 @@ int main(int argc, char * argv[])
   {
     for (int j = 0; j < 4; j++)
     {
-      if(pthread_create(&t_lights[i][j], NULL, manage_light, (void*){i,j}) !=0 ){
+      Lane* args = malloc(sizeof(Lane)); // Allocate memory
+        args->side = i;
+        args->direction = j;
+      if(pthread_create(&t_lights[i][j], NULL, manage_light, (void*)args) !=0 ){
         perror("Creation of traffic light thread failed\n");
         exit(EXIT_FAILURE);
       }
@@ -215,13 +232,13 @@ int main(int argc, char * argv[])
   {
     for (int j = 0; j < 4; j++)
     {
-      if(pthread_join(&t_lights[i][j], NULL) != 0){
+      if(pthread_join(t_lights[i][j], NULL) != 0){
         perror("Joining of traffic light thread failed\n");
         exit(EXIT_FAILURE);
       }
     }
   }
-  if(pthread_join(&sup_cars, NULL) != 0){
+  if(pthread_join(sup_cars, NULL) != 0){
     perror("Joining of supply cars thread failed\n");
     exit(EXIT_FAILURE);
   }
