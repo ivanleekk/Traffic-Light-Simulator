@@ -70,7 +70,7 @@ static int nr_of_unhandled_cars() {
   for(int i = 0; i < 4; i++) {
     for(int j = 0; j < 4; j++) {
       sem_getvalue(&car_sem[i][j], val);
-      if(&val != 0) {
+      if(*val != 0) {
         nr++;
       }
     }
@@ -94,6 +94,7 @@ static void* init_traffic_lights() {
   traffic_lights[3][2].color = 0;
   traffic_lights[3][2].side = 3;
   traffic_lights[3][2].direction = 2;
+  return(0);
 }
 
 /*
@@ -150,13 +151,13 @@ static void* manage_light(void* arg)
 
   //  - make the traffic light turn green
     traffic_lights[arr[0]][arr[1]].color = 1;
-    printf("Traffic Light %s %s turns green at time %d for car %d\n", arr[0], arr[1],NULL, NULL);
+    printf("Traffic Light %d %d turns green at time %d for car %d\n", arr[0], arr[1],0, 0);
 
   //  - sleep for CROSS_TIME seconds
     sleep(CROSS_TIME);
   //  - make the traffic light turn red
   traffic_lights[arr[0]][arr[1]].color = 0;
-  printf("Traffic Light %s %s turns red at time %d for car %d\n", arr[0], arr[1],NULL, NULL);
+  printf("Traffic Light %d %d turns red at time %d for car %d\n", arr[0], arr[1],0, 0);
 
   //  - unlock the right mutex(es)
     if(pthread_mutex_unlock(&t_light_mutex) != 0){
@@ -184,6 +185,7 @@ int main(int argc, char * argv[])
       }
     }
   }
+  init_traffic_lights();
 
   // start the timer
   start_time();
