@@ -22,6 +22,7 @@
 #include "input.h"
 
 // TODO: Global variables: mutexes, data structures, etc...
+static pthread_mutex_t t_light_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 /* 
  * curr_car_arrivals[][][]
@@ -107,10 +108,24 @@ int main(int argc, char * argv[])
   start_time();
   
   // TODO: create a thread per traffic light that executes manage_light
+  pthread_t t_light_east;
+  pthread_create(&t_light_east, NULL, manage_light, NULL);
+
+  pthread_t t_light_west;
+  pthread_create(&t_light_west, NULL, manage_light, NULL);
+
+  pthread_t t_light_south;
+  pthread_create(&t_light_south, NULL, manage_light, NULL);
 
   // TODO: create a thread that executes supply_cars()
+  pthread_t sup_cars;
+  pthread_create(&sup_cars, NULL,supply_cars, NULL);
 
   // TODO: wait for all threads to finish
+  pthread_join(&t_light_east, NULL);
+  pthread_join(&t_light_west, NULL);
+  pthread_join(&t_light_south, NULL);
+  pthread_join(&sup_cars, NULL);
 
   // destroy semaphores
   for (int i = 0; i < 4; i++)
