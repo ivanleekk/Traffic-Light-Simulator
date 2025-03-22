@@ -22,8 +22,24 @@
 #include "input.h"
 
 // TODO: Global variables: mutexes, data structures, etc...
+typedef enum {RED = 0, GREEN = 1} Color;
+
+typedef struct {
+  bool exists; // if the trafic light exists or not
+  Side side;
+  Direction direction;
+  Color color;
+}TrafficLight;
+
 static pthread_mutex_t t_light_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t nr_cars_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+/**
+ * traffic_lights[][]
+ * 
+ * A 2D array, the first index is the side and the second is the direction.
+ */
+static TrafficLight traffic_lights[4][4];
 
 /* 
  * curr_car_arrivals[][][]
@@ -61,6 +77,24 @@ static int nr_of_unhandled_cars() {
     }
   }
   return nr;
+}
+
+static int init_traffic_lights() {
+  for(int i = 0; i < 4; i++) {
+    traffic_lights[i][0].exists = false;
+  }
+  for(int i = 1; i < 4; i++) {
+    for(int j = 0; j < 4;j++) {
+      traffic_lights[j][i].exists = true;
+      traffic_lights[i][j].color = 0; // red
+      traffic_lights[i][j].side = i;
+      traffic_lights[i][j].direction = j;
+    }
+  }
+  traffic_lights[3][2].exists = true;
+  traffic_lights[3][2].color = 0;
+  traffic_lights[3][2].side = 3;
+  traffic_lights[3][2].direction = 2;
 }
 
 /*
