@@ -4,8 +4,8 @@
  *
  * Intersection Part [REPLACE WITH PART NUMBER]
  * 
- * Batog Alexandru Genu (1931237)
- * Solomos Solomou (1951068)
+ * STUDENT_NAME_1 (STUDENT_NR_1)
+ * STUDENT_NAME_2 (STUDENT_NR_2)
  * STUDENT_NAME_3 (STUDENT_NR_3)
  */
 
@@ -21,12 +21,36 @@
 #include "intersection_time.h"
 #include "input.h"
 
+// TODO: Global variables: mutexes, data structures, etc...
+typedef enum {RED = 0, GREEN = 1} Color;
+
+typedef struct {
+  bool exists; // if the trafic light exists or not
+  Side side;
+  Direction direction;
+  Color color;
+}TrafficLight;
+
+typedef struct {
+    Side side;
+    Direction direction;
+} Lane;
+
+static pthread_mutex_t t_light_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+/**
+ * traffic_lights[][]
+ * 
+ * A 2D array, the first index is the side and the second is the direction.
+ */
+static TrafficLight traffic_lights[4][4];
+
 /* 
  * curr_car_arrivals[][][]
  *
  * A 3D array that stores the arrivals that have occurred
  * The first two indices determine the entry lane: first index is Side, second index is Direction
- * curr_car_arrivals[s][d] returns an array of all arrivals for the entry lane on side s for direction d,
+ * curr_arrivals[s][d] returns an array of all arrivals for the entry lane on side s for direction d,
  *   ordered in the same order as they arrived
  */
 static Car_Arrival curr_car_arrivals[4][4][20];
@@ -40,28 +64,54 @@ static Car_Arrival curr_car_arrivals[4][4][20];
  */
 static sem_t car_sem[4][4];
 
-// Mutex controlling the intersection
-static pthread_mutex_t inter_mutex = PTHREAD_MUTEX_INITIALIZER;
+/**
+ * nr_of_unhandled_cars()
+ * 
+ * This function returns the number of unhandled cars.
+ */
+static int nr_of_unhandled_cars() {
+  int nr = 0;
+  int val;
+  for(int i = 0; i < 4; i++) {
+    for(int j = 0; j < 4; j++) {
+      sem_getvalue(&car_sem[i][j], &val);
+      if(val != 0) {
+        nr++;
+      }
+    }
+  }
+  return nr;
+}
 
-static bool supply_completed = false;
-
-// Struct to represent a traffic light
-typedef struct {
-  int side;
-  int direction;
-} TrafficLight;
-static TrafficLight traffic_lights[4][4];
+static void* init_traffic_lights() {
+  for(int i = 0; i < 4; i++) {
+    traffic_lights[i][0].exists = false;
+  }
+  for(int i = 1; i < 4; i++) {
+    for(int j = 0; j < 3;j++) {
+      traffic_lights[j][i].exists = true;
+      traffic_lights[i][j].color = 0; // red
+      traffic_lights[i][j].side = i;
+      traffic_lights[i][j].direction = j;
+    }
+  }
+  traffic_lights[3][2].exists = true;
+  traffic_lights[3][2].color = 0;
+  traffic_lights[3][2].side = 3;
+  traffic_lights[3][2].direction = 2;
+  return(0);
+}
 
 /*
  * supply_cars()
  *
- * A function for supplying arrivals to the intersection
+ * A function for supplying car arrivals to the intersection
  * This should be executed by a separate thread
  */
 static void* supply_cars()
 {
   int t = 0;
-  int num_curr_car_arrivals[4][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}};
+  int num_curr_arrivals[4][4] = {{0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}};
 
   // for every arrival in the list
   for (int i = 0; i < sizeof(input_car_arrivals)/sizeof(Car_Arrival); i++)
@@ -71,9 +121,9 @@ static void* supply_cars()
     // wait until this arrival is supposed to arrive
     sleep(arrival.time - t);
     t = arrival.time;
-    // store the new arrival in curr_car_arrivals
-    curr_car_arrivals[arrival.side][arrival.direction][num_curr_car_arrivals[arrival.side][arrival.direction]] = arrival;
-    num_curr_car_arrivals[arrival.side][arrival.direction] += 1;
+    // store the new arrival in curr_arrivals
+    curr_car_arrivals[arrival.side][arrival.direction][num_curr_arrivals[arrival.side][arrival.direction]] = arrival;
+    num_curr_arrivals[arrival.side][arrival.direction] += 1;
     // increment the semaphore for the traffic light that the arrival is for
     sem_post(&car_sem[arrival.side][arrival.direction]);
   }
@@ -81,187 +131,129 @@ static void* supply_cars()
   return(0);
 }
 
-static bool cars_handled() {
-  if (!supply_completed) {
-    return false;
-  }
-
-  bool cars_handled = supply_completed;
-  for (int i = 0; i < 4; i++){
-    for (int j = 0; j < 4; j++){
-      int sVal;
-      if (sem_getvalue(&car_sem[i][j], &sVal) == -1) {
-        perror("Semaphore getvalue failed");
-        exit(EXIT_FAILURE);
-      }
-      cars_handled = cars_handled && (sVal == 0);
-    }
-  }
-  return cars_handled;
-}
 
 /*
  * manage_light(void* arg)
  *
- * A function that implements the behaviour of a traffic light, we expect the argument to be a TrafficLight struct
+ * A function that implements the behaviour of a traffic light
  */
 static void* manage_light(void* arg)
 {
-  TrafficLight light = *(TrafficLight*)arg;
-  int car_index = 0;
-  struct timespec ts;
-  clock_gettime(CLOCK_REALTIME, &ts);
-  ts.tv_sec += END_TIME;
-  fprintf(stderr, "We entered a thread %d %d\n", light.side, light.direction);
+    
+  // TODO:
   // while not all arrivals have been handled, repeatedly:
-  while (!cars_handled()){
-    //  - wait for an arrival using the semaphore for this traffic light
-    if (sem_timedwait(&car_sem[light.side][light.direction],&ts) == -1){
-      if(errno == ETIMEDOUT){
-        return 0;
-      }
-      else {
-        perror("Semaphore timedwait failed");
-        exit(EXIT_FAILURE);
-      }
-    };
+  int* arr = (int*) arg;
 
+  //printf("Thread %d %d \t NrCars: %d \n",arr[0],arr[1],nr_of_unhandled_cars());
 
-    //  - lock the right mutex(es)
-    if (pthread_mutex_lock(&inter_mutex) != 0) {
-      perror("Mutex lock failed");
+  
+  for(int i = 0; i < 4; i++) {
+    for(int j = 0; j < 4; j++) {
+      int val;
+      sem_getvalue(&car_sem[i][j], &val);
+      //printf("sem_getvalue(%d,%d) = %d \n",i,j,val);
+    }
+  }
+  while(nr_of_unhandled_cars() != 0) {
+  //  - wait for an arrival using the semaphore for this traffic light
+    
+    sem_wait(&car_sem[arr[0]][arr[1]]);
+    
+  //  - lock the right mutex(es)
+    if(pthread_mutex_lock(&t_light_mutex) != 0){
+      perror("Locking of mutex failed\n");
       exit(EXIT_FAILURE);
     }
-    //  - make the traffic light turn green
+    
 
-    printf("traffic light %d %d turns green at time %d for car %d\n",
-    light.side, 
-    light.direction, 
-    get_time_passed(),
-    curr_car_arrivals[light.side][light.direction][car_index].id);
-    //  - sleep for CROSS_TIME seconds
+  //  - make the traffic light turn green
+    traffic_lights[arr[0]][arr[1]].color = 1;
+    printf("Traffic Light %d %d turns green at time %d for car %d\n", arr[0], arr[1],0, 0);
+
+  //  - sleep for CROSS_TIME seconds
     sleep(CROSS_TIME);
-    //  - make the traffic light turn red
-    printf("traffic light %d %d turns red at time %d\n",
-    light.side,
-    light.direction,
-    get_time_passed());
-    //  - unlock the right mutex(es)
-    car_index++;
+  //  - make the traffic light turn red
+  traffic_lights[arr[0]][arr[1]].color = 0;
+  printf("Traffic Light %d %d turns red at time %d for car %d\n", arr[0], arr[1],0, 0);
 
-    if (pthread_mutex_unlock(&inter_mutex) != 0) {
-      perror("Mutex unlock failed");
+  //  - unlock the right mutex(es)
+    if(pthread_mutex_unlock(&t_light_mutex) != 0){
+      perror("Unlocking of mutex failed\n");
       exit(EXIT_FAILURE);
     }
   }
+
+  
 
   return(0);
 }
 
-/*
-* Initialise the thread that supplies cars and more that manage lights.
-*/
-static void init_threads_lights(pthread_t lights_threads[4][4], pthread_t* supply_cars_thread){
-    // create one thread / traffic light that executes manage_light
-
-  for (int side = 1; side < 4; side++){ // Avoid north as there are no traffic traffic lights there
-    for (int direction = 0; direction <3; direction++){ //Avoid U-TURN as there is only one of them and we will treat it individually.
-      TrafficLight light = {side, direction};
-
-      traffic_lights[side][direction] = light;
-
-      if(pthread_create(&lights_threads[side][direction], NULL, manage_light, &traffic_lights[side][direction])!=0){
-        perror("Creation of thread failed.");
-        exit(EXIT_FAILURE);
-      }
-    }
-  }
-
-
-  // Uturn thread
-  TrafficLight uturn_light = {SOUTH, UTURN};
-  if(pthread_create(&lights_threads[SOUTH][UTURN], NULL, manage_light, &uturn_light)!=0){ // Make sure the args are correct
-    perror("Creation of uturn thread failed.");
-    exit(EXIT_FAILURE);
-  }
-
-
-  // supply_cars thread
-  if(pthread_create(supply_cars_thread, NULL, supply_cars, NULL)!=0){ // Make sure the args are correct
-    perror("Creation of supply arrival thread failed.");
-    exit(EXIT_FAILURE);
-  }
-}
-
-/*
-* Destroy the supply cars and manage traffic light threads.
-*/
-static void join_threads(pthread_t light_threads[4][4], pthread_t supply_cars_thread){
-  // join thread that executes supply_cars
-  if(pthread_join(supply_cars_thread, NULL) != 0){ 
-    perror("Joining of supply arrival thread failed.");
-    exit(EXIT_FAILURE);
-  }
-
-  supply_completed = true;
-    // join thread per traffic light that executes manage_light
-  for (int side = 1; side < 4; side++){ // Avoid north as there are no traffic traffic lights there
-    for (int direction = 0; direction <3; direction++){ //Avoid U-TURN 
-        if(pthread_join(light_threads[side][direction], NULL) != 0){
-          perror("Joining of thread failed.");
-          exit(EXIT_FAILURE);
-        }
-    }
-  }
-  // join thread for the uturn.
-  if(pthread_join(light_threads[2][3], NULL) != 0){
-    perror("Joining of uturn thread failed.");
-    exit(EXIT_FAILURE);
-  }
-
-  // destroy intersection mutex
-  if (pthread_mutex_destroy(&inter_mutex) != 0) {
-    perror("Mutex destruction failed");
-    exit(EXIT_FAILURE);
-  }
-}
-
-
-
 
 int main(int argc, char * argv[])
 {
-  // create car_sem to wait/signal for arrivals
+  // create semaphores to wait/signal for arrivals
   for (int i = 0; i < 4; i++)
   {
     for (int j = 0; j < 4; j++)
     {
-      if (sem_init(&car_sem[i][j], 0, 0) == -1) {
+      if(sem_init(&car_sem[i][j], 0, 0) == -1){
         perror("Semaphore initialization failed\n");
         exit(EXIT_FAILURE);
       }
     }
   }
-  pthread_t light_threads[4][4];
+  init_traffic_lights();
+
   // start the timer
   start_time();
   
-  // Create threads for traffic light managing and supply arrivals.
-  pthread_t supply_cars_thread;
-  init_threads_lights(light_threads, &supply_cars_thread);
-
-  // wait for all threads to finish
-  join_threads(light_threads, supply_cars_thread);
-
-
-  // destroy car_sem
+  // TODO: create a thread per traffic light that executes manage_light
+  pthread_t t_lights[4][4];
   for (int i = 0; i < 4; i++)
   {
     for (int j = 0; j < 4; j++)
     {
-      if (sem_destroy(&car_sem[i][j]) == -1) {
-       perror("Semaphore destruction failed");
-       exit(EXIT_FAILURE);
+      Lane* args = malloc(sizeof(Lane)); // Allocate memory
+        args->side = i;
+        args->direction = j;
+      if(pthread_create(&t_lights[i][j], NULL, manage_light, (void*)args) !=0 ){
+        perror("Creation of traffic light thread failed\n");
+        exit(EXIT_FAILURE);
+      }
+    }
+  }
+
+  // TODO: create a thread that executes supply_cars()
+  pthread_t sup_cars;
+  if(pthread_create(&sup_cars, NULL, supply_cars, NULL) != 0){
+    perror("Creation of the supply cars thread failed\n");
+    exit(EXIT_FAILURE);
+  }
+
+  // TODO: wait for all threads to finish
+ for (int i = 0; i < 4; i++)
+  {
+    for (int j = 0; j < 4; j++)
+    {
+      if(pthread_join(t_lights[i][j], NULL) != 0){
+        perror("Joining of traffic light thread failed\n");
+        exit(EXIT_FAILURE);
+      }
+    }
+  }
+  if(pthread_join(sup_cars, NULL) != 0){
+    perror("Joining of supply cars thread failed\n");
+    exit(EXIT_FAILURE);
+  }
+
+  // destroy semaphores
+  for (int i = 0; i < 4; i++)
+  {
+    for (int j = 0; j < 4; j++)
+    {
+      if(sem_destroy(&car_sem[i][j]) == -1){
+        perror("Semaphore destruction failed\n");
+        exit(EXIT_FAILURE);
       }
     }
   }

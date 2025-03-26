@@ -16,4 +16,5 @@ typedef struct
   int time;               // the time in seconds at which the car arrives
 } Car_Arrival;
 
+
 #endif
