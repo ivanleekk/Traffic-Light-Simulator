@@ -80,6 +80,7 @@ static pthread_mutex_t mutex_clique_D = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutex_clique_E = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutex_clique_F = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutex_clique_G = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t mutex_train = PTHREAD_MUTEX_INITIALIZER;
 
 
 
@@ -98,18 +99,19 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_C;
       return mutexes;
     } else if (traffic_light.direction == LEFT){
-      *pSize = 2;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(2 * sizeof(pthread_mutex_t));
+      *pSize = 3;
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(3 * sizeof(pthread_mutex_t));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
       mutexes[0] = &mutex_clique_B;
       mutexes[1] = &mutex_clique_F;
+      mutexes[2] = &mutex_train;
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
-      *pSize = 3;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(3 * sizeof(pthread_mutex_t));
+      *pSize = 4;
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(4 * sizeof(pthread_mutex_t));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -117,6 +119,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_D;
       mutexes[1] = &mutex_clique_E;
       mutexes[2] = &mutex_clique_G;
+      mutexes[3] = &mutex_train;
       return mutexes;
     } else if (traffic_light.direction == RIGHT){
       *pSize = 1;
@@ -134,14 +137,15 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
     
   } else if (traffic_light.side == WEST) {
     if (traffic_light.direction == LEFT){
-      *pSize = 2;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(2 * sizeof(pthread_mutex_t));
+      *pSize = 3;
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(3 * sizeof(pthread_mutex_t));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
       mutexes[0] = &mutex_clique_B;
       mutexes[1] = &mutex_clique_E;
+      mutexes[2] = &mutex_train;
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
@@ -169,8 +173,8 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
     }
   } else if (traffic_light.side == EAST) {
     if (traffic_light.direction == LEFT){
-      *pSize = 3;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(3 * sizeof(pthread_mutex_t));
+      *pSize = 4;
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(4 * sizeof(pthread_mutex_t));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -178,6 +182,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_C;
       mutexes[1] = &mutex_clique_F;
       mutexes[2] = &mutex_clique_G;
+      mutexes[3] = &mutex_train;
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
      *pSize = 2;
@@ -261,7 +266,11 @@ static void* supply_trains()
     // store the new arrival in curr_train_arrivals
     curr_train_arrivals[i] = train;
     // increment the semaphore for the railway manager
-    sem_post(&train_sem);
+    if (sem_post(&train_sem) == -1){
+      perror("Semaphore incrementing in supply train failed");
+      exit(EXIT_FAILURE);
+    }
+    
   }
   
   return (0);
@@ -381,7 +390,7 @@ static void* manage_railway()
 /*
 * Create the supply arrivals and manage traffic light threads.
 */
-static void create_threads(pthread_t manage_threads[4][4], pthread_t* supply_cars_thread){
+static void create_threads(pthread_t manage_threads[4][4], pthread_t* supply_cars_thread, pthread_t* supply_train_thread){
 
   for (int side = 1; side < 4; side++){ // Ignore north as there are no traffic lights there
     for (int direction = 0; direction <3; direction++){ //Ignore U-TURN as there is only one of them and we will treat it individually.
@@ -409,7 +418,7 @@ static void create_threads(pthread_t manage_threads[4][4], pthread_t* supply_car
 /*
 * Destroy the supply arrivals and manage traffic light threads.
 */
-static void join_threads(pthread_t manage_threads[4][4], pthread_t supply_cars_thread){
+static void join_threads(pthread_t manage_threads[4][4], pthread_t supply_cars_thread, pthread_t suppl_train_thread){
   // Join a thread that executes supply_cars
   if(pthread_join(supply_cars_thread, NULL) != 0){ 
     perror("Joining of supply arrival thread failed.");
@@ -434,25 +443,28 @@ static void join_threads(pthread_t manage_threads[4][4], pthread_t supply_cars_t
 
   // Destroy the mutexes
   if (pthread_mutex_destroy(&mutex_clique_A) != 0) {
-    perror("Mutex destruction failed");
+    perror("Mutex_A destruction failed");
   }
   if (pthread_mutex_destroy(&mutex_clique_B) != 0) {
-    perror("Mutex destruction failed");
+    perror("Mutex_B destruction failed");
   }
   if (pthread_mutex_destroy(&mutex_clique_C) != 0) {
-    perror("Mutex destruction failed");
+    perror("Mutex_C destruction failed");
   }
   if (pthread_mutex_destroy(&mutex_clique_D) != 0) {
-    perror("Mutex destruction failed");
+    perror("Mutex_D destruction failed");
   }
   if (pthread_mutex_destroy(&mutex_clique_E) != 0) {
-    perror("Mutex destruction failed");
+    perror("Mutex_E destruction failed");
   }
   if (pthread_mutex_destroy(&mutex_clique_F)!= 0) {
-    perror("Mutex destruction failed");
+    perror("Mutex_F destruction failed");
   }
   if (pthread_mutex_destroy(&mutex_clique_G) != 0) {
-    perror("Mutex destruction failed");
+    perror("Mutex_G destruction failed");
+  }
+  if (pthread_mutex_destroy(&mutex_train) != 0){
+    perror("Mutex_train destruction failed");
   }
 }
 
@@ -477,9 +489,10 @@ int main(int argc, char * argv[])
   start_time();
   
   pthread_t supply_cars_thread;
-  create_threads(manage_threads, &supply_cars_thread);
+  pthread_t supply_train_thread;
+  create_threads(manage_threads, &supply_cars_thread, &supply_train_thread);
 
-  join_threads(manage_threads, supply_cars_thread);
+  join_threads(manage_threads, &supply_cars_thread, &supply_train_thread);
 
 
   // destroy semaphores
