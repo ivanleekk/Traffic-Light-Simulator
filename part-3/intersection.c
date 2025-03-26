@@ -85,6 +85,7 @@ static pthread_mutex_t mutex_train = PTHREAD_MUTEX_INITIALIZER;
 
 
 static bool supply_complete = false;
+static bool train_supply_complete = false;
 
 pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
   // Returns an array containing pointers to mutexes that the traffic light must lock.
@@ -294,6 +295,26 @@ static bool arrivals_handled() {
       arrivals_handled = arrivals_handled && (sVal == 0);
     }
   }
+  return arrivals_handled;
+}
+
+/**
+ * train_arrivals_handled()
+ * 
+ * A function that returns true if all arrivals have been handled and false otherwise.
+ */
+static bool train_arrivals_handled() {
+  if (!train_supply_complete) {
+    return false;
+  }
+
+  bool arrivals_handled = train_supply_complete;
+  int sVal;
+  if (sem_getvalue(&train_sem, &sVal) == -1) {
+    perror("Semaphore getvalue failed");
+    exit(EXIT_FAILURE);
+  }
+  arrivals_handled = arrivals_handled && (sVal == 0);
   return arrivals_handled;
 }
 
