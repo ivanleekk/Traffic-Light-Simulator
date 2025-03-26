@@ -419,7 +419,8 @@ static void* manage_railway()
       }
     };
     // - update relevant conditions
-    mutex_train;
+    track_is_safe = false;
+    pthread_mutex_lock(&mutex_train);
     // - sleep for CROSS_TIME seconds (to let cars leave the intersection)
     sleep(CROSS_TIME);
     // - turn the railway crossing signals on
@@ -434,8 +435,9 @@ static void* manage_railway()
     printf("railway signal turns off at time %d",
     get_time_passed());
     // - update relevant conditions
-    mutex_train;
+    pthread_mutex_unlock(&mutex_train);
     // - notify traffic lights that passage is allowed
+    track_is_safe = true;
 
   }
   
@@ -446,7 +448,7 @@ static void* manage_railway()
 /*
 * Create the supply arrivals and manage traffic light threads.
 */
-static void create_threads(pthread_t manage_threads[4][4], pthread_t manage_railway_thread,pthread_t* supply_cars_thread, pthread_t* supply_trains_thread){
+static void create_threads(pthread_t manage_threads[4][4], pthread_t* manage_railway_thread,pthread_t* supply_cars_thread, pthread_t* supply_trains_thread){
 
   for (int side = 1; side < 4; side++){ // Ignore north as there are no traffic lights there
     for (int direction = 0; direction <3; direction++){ //Ignore U-TURN as there is only one of them and we will treat it individually.
@@ -475,7 +477,7 @@ static void create_threads(pthread_t manage_threads[4][4], pthread_t manage_rail
     exit(EXIT_FAILURE);
   }
   
-  if(pthread_create(manage_railway_thread, NULL, supply_trains, NULL)!=0){
+  if(pthread_create(manage_railway_thread, NULL, manage_railway, NULL)!=0){
     perror("Creation of manage railway thread failed.");
     exit(EXIT_FAILURE);
   }
@@ -572,9 +574,9 @@ int main(int argc, char * argv[])
   Train_traffic_light = Red;
   pthread_t supply_cars_thread;
   pthread_t supply_trains_thread;
-  create_threads(manage_threads, manage_railway_thread, &supply_cars_thread, &supply_trains_thread);
+  create_threads(manage_threads, &manage_railway_thread, &supply_cars_thread, &supply_trains_thread);
 
-  join_threads(manage_threads, manage_railway_thread, &supply_cars_thread, &supply_trains_thread);
+  join_threads(manage_threads, &manage_railway_thread, &supply_cars_thread, &supply_trains_thread);
 
 
   // destroy semaphores
