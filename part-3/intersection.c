@@ -109,9 +109,8 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
-      mutexes[0] = &mutex_clique_F;
+      mutexes[0] = &mutex_clique_G;
       mutexes[1] = &mutex_clique_D;
-      // mutexes[2] = &mutex_train_west;
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
@@ -123,7 +122,6 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_A;
       mutexes[1] = &mutex_clique_E;
       mutexes[2] = &mutex_clique_F;
-      // mutexes[3] = &mutex_train_east;
       return mutexes;
     } else if (traffic_light.direction == RIGHT){
       *pSize = 1;
@@ -141,7 +139,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
     
   } else if (traffic_light.side == WEST) {
     if (traffic_light.direction == LEFT){
-      *pSize = 2;
+      *pSize = 3;
       pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(3 * sizeof(pthread_mutex_t));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
@@ -149,7 +147,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       }
       mutexes[0] = &mutex_clique_A;
       mutexes[1] = &mutex_clique_D;
-      // mutexes[2] = &mutex_train_west;
+      mutexes[2] = &mutex_clique_E;
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
@@ -184,9 +182,8 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
         exit(EXIT_FAILURE);
       }
       mutexes[0] = &mutex_clique_C;
-      mutexes[1] = &mutex_clique_E;
+      mutexes[1] = &mutex_clique_F;
       mutexes[2] = &mutex_clique_G;
-      // mutexes[3] = &mutex_train_east;
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
      *pSize = 2;
