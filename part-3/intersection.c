@@ -30,12 +30,6 @@ typedef struct {
 } TrafficLight;
 static TrafficLight lights[4][4];
 
-enum Train_light{
-  Red,
-  Green
-};
-enum Train_light Train_traffic_light;
-
 /*
  * track_is_safe
  *
@@ -53,6 +47,8 @@ static bool track_is_safe = true;
  * arrived
  */
 static Car_Arrival curr_car_arrivals[4][4][20];
+
+static bool crosses_track[4][4];
 
 /*
  * curr_train_arrivals[]
@@ -86,7 +82,8 @@ static pthread_mutex_t mutex_clique_D = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutex_clique_E = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutex_clique_F = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutex_clique_G = PTHREAD_MUTEX_INITIALIZER;
-static pthread_mutex_t mutex_train = PTHREAD_MUTEX_INITIALIZER;
+// static pthread_mutex_t mutex_train_east = PTHREAD_MUTEX_INITIALIZER;
+// static pthread_mutex_t mutex_train_west = PTHREAD_MUTEX_INITIALIZER;
 
 
 
@@ -106,27 +103,27 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_C;
       return mutexes;
     } else if (traffic_light.direction == LEFT){
-      *pSize = 3;
+      *pSize = 2;
       pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(3 * sizeof(pthread_mutex_t));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
-      mutexes[0] = &mutex_clique_B;
-      mutexes[1] = &mutex_clique_F;
-      mutexes[2] = &mutex_train;
+      mutexes[0] = &mutex_clique_F;
+      mutexes[1] = &mutex_clique_D;
+      // mutexes[2] = &mutex_train_west;
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
-      *pSize = 4;
+      *pSize = 3;
       pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(4 * sizeof(pthread_mutex_t));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
-      mutexes[0] = &mutex_clique_D;
+      mutexes[0] = &mutex_clique_A;
       mutexes[1] = &mutex_clique_E;
-      mutexes[2] = &mutex_clique_G;
-      mutexes[3] = &mutex_train;
+      mutexes[2] = &mutex_clique_F;
+      // mutexes[3] = &mutex_train_east;
       return mutexes;
     } else if (traffic_light.direction == RIGHT){
       *pSize = 1;
@@ -135,7 +132,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
-      mutexes[0] = &mutex_clique_A;
+      mutexes[0] = &mutex_clique_B;
       return mutexes;
     } else {
       perror("Invalid light direction");
@@ -144,15 +141,15 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
     
   } else if (traffic_light.side == WEST) {
     if (traffic_light.direction == LEFT){
-      *pSize = 3;
+      *pSize = 2;
       pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(3 * sizeof(pthread_mutex_t));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
-      mutexes[0] = &mutex_clique_B;
-      mutexes[1] = &mutex_clique_E;
-      mutexes[2] = &mutex_train;
+      mutexes[0] = &mutex_clique_A;
+      mutexes[1] = &mutex_clique_D;
+      // mutexes[2] = &mutex_train_west;
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
@@ -161,7 +158,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
-      mutexes[0] = &mutex_clique_A;
+      mutexes[0] = &mutex_clique_B;
       mutexes[1] = &mutex_clique_F;
       mutexes[2] = &mutex_clique_G;
       return mutexes;
@@ -180,16 +177,16 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
     }
   } else if (traffic_light.side == EAST) {
     if (traffic_light.direction == LEFT){
-      *pSize = 4;
+      *pSize = 3;
       pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(4 * sizeof(pthread_mutex_t));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
       mutexes[0] = &mutex_clique_C;
-      mutexes[1] = &mutex_clique_F;
+      mutexes[1] = &mutex_clique_E;
       mutexes[2] = &mutex_clique_G;
-      mutexes[3] = &mutex_train;
+      // mutexes[3] = &mutex_train_east;
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
      *pSize = 2;
@@ -198,8 +195,8 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
-      mutexes[0] = &mutex_clique_B;
-      mutexes[1] = &mutex_clique_D;
+      mutexes[0] = &mutex_clique_D;
+      mutexes[1] = &mutex_clique_E;
       return mutexes;
     } else if (traffic_light.direction == RIGHT){
      *pSize = 1;
@@ -208,7 +205,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
       }
-      mutexes[0] = &mutex_clique_E;
+      mutexes[0] = &mutex_clique_A;
       return mutexes;
     } else {
       perror("Invalid light direction");
@@ -355,6 +352,13 @@ static void* manage_light(void* arg)
       }
     };
 
+    if (crosses_track[traffic_light.side][traffic_light.direction]){
+      while (!track_is_safe){
+        // wait until the track is safe
+        sleep(1);
+      }
+    }
+
     //  - lock the right mutex(es)
     int size;
     mutexes = get_mutexes(traffic_light, &size);
@@ -367,17 +371,17 @@ static void* manage_light(void* arg)
 
     //  - make the traffic light turn green
     printf("traffic light %d %d turns green at time %d for car %d\n",
-    traffic_light.side, 
-    traffic_light.direction, 
-    get_time_passed(),
-    curr_car_arrivals[traffic_light.side][traffic_light.direction][car_index].id);
+      traffic_light.side, 
+      traffic_light.direction, 
+      get_time_passed(),
+      curr_car_arrivals[traffic_light.side][traffic_light.direction][car_index].id);
     //  - sleep for CROSS_TIME seconds
     sleep(CROSS_TIME);
     //  - make the traffic light turn red
     printf("traffic light %d %d turns red at time %d\n",
-    traffic_light.side,
-    traffic_light.direction,
-    get_time_passed());
+      traffic_light.side,
+      traffic_light.direction,
+      get_time_passed());
     car_index++;
    
     // unlock the mutexes
@@ -422,22 +426,22 @@ static void* manage_railway()
     };
     // - update relevant conditions
     track_is_safe = false;
-    pthread_mutex_lock(&mutex_train);
+    // pthread_mutex_lock(&mutex_train_east);
+    // pthread_mutex_lock(&mutex_train_west);
     // - sleep for CROSS_TIME seconds (to let cars leave the intersection)
     sleep(CROSS_TIME);
     // - turn the railway crossing signals on
-    Train_traffic_light = Green;
     printf("railway signal turns on at time %d for train %d\n",
-    get_time_passed(),
-    input_train_arrivals[train_index].id);
+      get_time_passed(),
+      input_train_arrivals[train_index].id);
     // - sleep for the train duration
-    sleep(input_train_arrivals[train_index].time);
+    sleep(input_train_arrivals[train_index].duration);
     // - turn the railway crossing signals off
-    Train_traffic_light = Red;
     printf("railway signal turns off at time %d\n",
     get_time_passed());
     // - update relevant conditions
-    pthread_mutex_unlock(&mutex_train);
+    // pthread_mutex_unlock(&mutex_train_east);
+    // pthread_mutex_unlock(&mutex_train_west);
     // - notify traffic lights that passage is allowed
     track_is_safe = true;
 
@@ -456,6 +460,15 @@ static void create_threads(pthread_t manage_threads[4][4], pthread_t* manage_rai
     for (int direction = 0; direction <3; direction++){ //Ignore U-TURN as there is only one of them and we will treat it individually.
       TrafficLight traffic_light = {side, direction};
       lights[side][direction] = traffic_light;
+      if (side == EAST && direction == LEFT){
+        crosses_track[side][direction] = true;
+      }
+      if (side == WEST && direction == LEFT){
+        crosses_track[side][direction] = true;
+      }
+      if (side == SOUTH && direction == STRAIGHT){
+        crosses_track[side][direction] = true;
+      }
       if(pthread_create(&manage_threads[side][direction], NULL, manage_light, &lights[side][direction])!=0){
         perror("Creation of thread failed.");
         exit(EXIT_FAILURE);
@@ -548,9 +561,12 @@ static void join_threads(pthread_t manage_threads[4][4],pthread_t manage_railway
   if (pthread_mutex_destroy(&mutex_clique_G) != 0) {
     perror("Mutex_G destruction failed");
   }
-  if (pthread_mutex_destroy(&mutex_train) != 0){
-    perror("Mutex_train destruction failed");
-  }
+  // if (pthread_mutex_destroy(&mutex_train_east) != 0){
+  //   perror("Mutex_train destruction failed");
+  // }
+  // if (pthread_mutex_destroy(&mutex_train_west) != 0){
+  //   perror("Mutex_train destruction failed");
+  // }
 }
 
 
@@ -573,7 +589,6 @@ int main(int argc, char * argv[])
   pthread_t manage_railway_thread;
   // start the timer
   start_time();
-  Train_traffic_light = Red;
   pthread_t supply_cars_thread;
   pthread_t supply_trains_thread;
   create_threads(manage_threads, &manage_railway_thread, &supply_cars_thread, &supply_trains_thread);
