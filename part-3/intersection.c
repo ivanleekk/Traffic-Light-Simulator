@@ -341,7 +341,7 @@ static void* manage_light(void* arg)
     exit(EXIT_FAILURE);
   };
   ts.tv_sec += END_TIME;
-  fprintf(stderr, "We entered a thread %d %d\n", traffic_light.side, traffic_light.direction);
+  // fprintf(stderr, "We entered a thread %d %d\n", traffic_light.side, traffic_light.direction);
   // while not all arrivals have been handled, repeatedly:
   while (!arrivals_handled()){
     //  - wait for an arrival using the semaphore for this traffic light
@@ -399,6 +399,7 @@ static void* manage_light(void* arg)
  */
 static void* manage_railway()
 {
+    // fprintf(stderr, "We entered a train thread\n");
   // TODO: 
   int train_index = 0;
   struct timespec ts;
@@ -406,6 +407,7 @@ static void* manage_railway()
     perror("Clock failed");
     exit(EXIT_FAILURE);
   };
+  ts.tv_sec += END_TIME;
   // while not all train arrivals have been handled, repeatedly:
   while(!train_arrivals_handled()){
     // - wait for an arrival using the train semaphore 
@@ -414,7 +416,7 @@ static void* manage_railway()
         return 0;
       }
       else {
-        perror("Semaphore timedwait failed");
+        perror("Semaphore timedwait failed\n");
         exit(EXIT_FAILURE);
       }
     };
@@ -425,14 +427,14 @@ static void* manage_railway()
     sleep(CROSS_TIME);
     // - turn the railway crossing signals on
     Train_traffic_light = Green;
-    printf("railway signal turns on at time %d for train %d",
+    printf("railway signal turns on at time %d for train %d\n",
     get_time_passed(),
     input_train_arrivals[train_index].id);
     // - sleep for the train duration
     sleep(input_train_arrivals[train_index].time);
     // - turn the railway crossing signals off
     Train_traffic_light = Red;
-    printf("railway signal turns off at time %d",
+    printf("railway signal turns off at time %d\n",
     get_time_passed());
     // - update relevant conditions
     pthread_mutex_unlock(&mutex_train);
@@ -576,7 +578,7 @@ int main(int argc, char * argv[])
   pthread_t supply_trains_thread;
   create_threads(manage_threads, &manage_railway_thread, &supply_cars_thread, &supply_trains_thread);
 
-  join_threads(manage_threads, &manage_railway_thread, &supply_cars_thread, &supply_trains_thread);
+  join_threads(manage_threads, manage_railway_thread, supply_cars_thread, supply_trains_thread);
 
 
   // destroy semaphores
