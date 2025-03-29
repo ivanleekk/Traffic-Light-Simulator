@@ -4,9 +4,9 @@
  *
  * Intersection Part 3
  *
- * STUDENT_NAME_1 (STUDENT_NR_1)
- * STUDENT_NAME_2 (STUDENT_NR_2)
- * STUDENT_NAME_3 (STUDENT_NR_3)
+ * Batog Alexandru Genu (1931237)
+ * Solomos Solomou (1951068)
+ * Lee Kai Kiat Ivan (2273780)
  */
 
 #include <errno.h>

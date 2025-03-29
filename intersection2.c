@@ -7,7 +7,7 @@ Intersection Part [REPLACE WITH PART NUMBER]
 
 Batog Alexandru Genu (1931237)
 Solomos Solomou (1951068)
-STUDENT_NAME_3 (STUDENT_NR_3)
+Lee Kai Kiat Ivan (2273780)
 */
 
 #include <stdio.h>
