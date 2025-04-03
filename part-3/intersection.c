@@ -330,16 +330,16 @@ static void* manage_light(void* arg)
   pthread_mutex_t** mutexes = NULL; // array to store pointers to mutexes this light must lock
 
   int car_index = 0;
+  struct timespec ts;
+  if (clock_gettime(CLOCK_REALTIME, &ts)==-1){
+    perror("Clock failed");
+    exit(EXIT_FAILURE);
+  };
+  ts.tv_sec += END_TIME;
   // fprintf(stderr, "We entered a thread %d %d\n", traffic_light.side, traffic_light.direction);
   // while not all arrivals have been handled, repeatedly:
   while (!arrivals_handled()){
     //  - wait for an arrival using the semaphore for this traffic light
-    struct timespec ts;
-    if (clock_gettime(CLOCK_REALTIME, &ts)==-1){
-      perror("Clock failed");
-      exit(EXIT_FAILURE);
-    };
-    ts.tv_sec += END_TIME;
     if (sem_timedwait(&car_sem[traffic_light.side][traffic_light.direction],&ts) == -1){
       if(errno == ETIMEDOUT){
         return 0;
@@ -403,16 +403,15 @@ static void* manage_railway()
     // fprintf(stderr, "We entered a train thread\n");
   // TODO: 
   int train_index = 0;
-  
+  struct timespec ts;
+  if (clock_gettime(CLOCK_REALTIME, &ts)==-1){
+    perror("Clock failed");
+    exit(EXIT_FAILURE);
+  };
+  ts.tv_sec += END_TIME;
   // while not all train arrivals have been handled, repeatedly:
   while(!train_arrivals_handled()){
     // - wait for an arrival using the train semaphore 
-    struct timespec ts;
-    if (clock_gettime(CLOCK_REALTIME, &ts)==-1){
-      perror("Clock failed");
-      exit(EXIT_FAILURE);
-    };
-    ts.tv_sec += END_TIME;
     if (sem_timedwait(&train_sem,&ts) == -1){
       if(errno == ETIMEDOUT){
         return 0;
