@@ -356,6 +356,7 @@ static void* manage_light(void* arg)
   // while not all arrivals have been handled, repeatedly:
   while (!arrivals_handled()){
     //  - wait for an arrival using the semaphore for this traffic light
+    // fprintf(stderr, "Traffic Light %d %d is waiting for semaphore\n", traffic_light.side, traffic_light.direction);
     if (sem_timedwait(&car_sem[traffic_light.side][traffic_light.direction],&ts) == -1){
       if(errno == ETIMEDOUT){
         return 0;
@@ -366,48 +367,69 @@ static void* manage_light(void* arg)
       }
     };
 
-    
+    while(1){
+      // to save the car even if the mutex were locked
 
-    //  - lock the right mutex(es)
-    int size;
-    mutexes = get_mutexes(traffic_light, &size);
-
-    for (int i = 0; i < size; i++) {
-      if (pthread_mutex_lock(mutexes[i]) != 0) {
-        perror("Mutex lock failed");
+      //  - lock the right mutex(es)
+      int size;
+      mutexes = get_mutexes(traffic_light, &size);
+      bool acquire_mutex = true;
+      for (int i = 0; i < size; i++) {
+        // fprintf(stderr, "Traffic Light %d %d is trying to lock mutex %d\n", traffic_light.side, traffic_light.direction, i);
+        int locked = pthread_mutex_trylock(mutexes[i]);
+        if (locked != 0) {
+          acquire_mutex = false;
+          for (int j = 0; j < i; j++) {
+            // fprintf(stderr, "Traffic Light %d %d had to unlock mutex %d\n", traffic_light.side, traffic_light.direction, j);
+            int unlocked = pthread_mutex_unlock(mutexes[j]);
+            if (unlocked != 0) {
+              perror("Mutex unlock failed");
+            }
+          }
+          // perror("Mutex lock failed");
+          break;
+        }
       }
-    }
 
-    if (crosses_track[traffic_light.side][traffic_light.direction] && !track_is_safe){
-      fprintf(stderr, "Traffic Light %d %d is waiting for the track to be safe\n", traffic_light.side, traffic_light.direction);
-      while (!track_is_safe){
-        // wait until the track is safe
+      if (!acquire_mutex) {
+        // fprintf(stderr, "Traffic Light %d %d could not acquire all mutexes\n", traffic_light.side, traffic_light.direction);
+        free(mutexes);
         sleep(1);
+        continue;
       }
-    }
 
-    //  - make the traffic light turn green
-    printf("traffic light %d %d turns green at time %d for car %d\n",
-      traffic_light.side, 
-      traffic_light.direction, 
-      get_time_passed(),
-      curr_car_arrivals[traffic_light.side][traffic_light.direction][car_index].id);
-    //  - sleep for CROSS_TIME seconds
-    sleep(CROSS_TIME);
-    //  - make the traffic light turn red
-    printf("traffic light %d %d turns red at time %d\n",
-      traffic_light.side,
-      traffic_light.direction,
-      get_time_passed());
-    car_index++;
-   
-    // unlock the mutexes
-    for (int i = 0; i < size; i++) {
-      if (pthread_mutex_unlock(mutexes[i]) != 0) {
-        perror("Mutex unlock failed");
+      if (crosses_track[traffic_light.side][traffic_light.direction] && !track_is_safe){
+        // fprintf(stderr, "Traffic Light %d %d is waiting for the track to be safe\n", traffic_light.side, traffic_light.direction);
+        while (!track_is_safe){
+          // wait until the track is safe
+          sleep(1);
+        }
       }
+
+      //  - make the traffic light turn green
+      printf("traffic light %d %d turns green at time %d for car %d\n",
+        traffic_light.side, 
+        traffic_light.direction, 
+        get_time_passed(),
+        curr_car_arrivals[traffic_light.side][traffic_light.direction][car_index].id);
+      //  - sleep for CROSS_TIME seconds
+      sleep(CROSS_TIME);
+      //  - make the traffic light turn red
+      printf("traffic light %d %d turns red at time %d\n",
+        traffic_light.side,
+        traffic_light.direction,
+        get_time_passed());
+      car_index++;
+    
+      // unlock the mutexes
+      for (int i = 0; i < size; i++) {
+        if (pthread_mutex_unlock(mutexes[i]) != 0) {
+          perror("Mutex unlock failed");
+        }
+      }
+      free(mutexes);
+      break;
     }
-    free(mutexes);
   }
   return(0);
 }
