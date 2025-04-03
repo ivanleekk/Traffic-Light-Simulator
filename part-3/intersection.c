@@ -273,6 +273,7 @@ static void* supply_trains()
     }
     
   }
+  train_supply_complete = true;
   
   return (0);
 }
@@ -441,6 +442,7 @@ static void* manage_railway()
     // pthread_mutex_unlock(&mutex_train_west);
     // - notify traffic lights that passage is allowed
     track_is_safe = true;
+    train_index++;
 
   }
   
@@ -582,6 +584,11 @@ int main(int argc, char * argv[])
       }
     }
   }
+
+  if(sem_init(&train_sem,0,0) == -1){
+    perror("Failed to initialise train semaphore");
+    exit(EXIT_FAILURE);
+  }
   pthread_t manage_threads[4][4];
   pthread_t manage_railway_thread;
   // start the timer
@@ -603,6 +610,10 @@ int main(int argc, char * argv[])
         exit(EXIT_FAILURE);
       }
     }
+  }
+  if(sem_destroy(&train_sem)==-1){
+    perror("Train semaphore destruction failed");
+    exit(EXIT_FAILURE);
   }
 
   return 0;
