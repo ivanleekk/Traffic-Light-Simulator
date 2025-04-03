@@ -111,6 +111,10 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       }
       mutexes[0] = &mutex_clique_G;
       mutexes[1] = &mutex_clique_D;
+      while (!track_is_safe){
+        // wait until the track is safe
+        sleep(1);
+      }
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
@@ -122,6 +126,10 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_A;
       mutexes[1] = &mutex_clique_E;
       mutexes[2] = &mutex_clique_F;
+      while (!track_is_safe){
+        // wait until the track is safe
+        sleep(1);
+      }
       return mutexes;
     } else if (traffic_light.direction == RIGHT){
       *pSize = 1;
@@ -148,6 +156,10 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_A;
       mutexes[1] = &mutex_clique_D;
       mutexes[2] = &mutex_clique_E;
+      while (!track_is_safe){
+        // wait until the track is safe
+        sleep(1);
+      }
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
@@ -184,6 +196,10 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_C;
       mutexes[1] = &mutex_clique_F;
       mutexes[2] = &mutex_clique_G;
+      while (!track_is_safe){
+        // wait until the track is safe
+        sleep(1);
+      }
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
      *pSize = 2;
@@ -350,12 +366,7 @@ static void* manage_light(void* arg)
       }
     };
 
-    if (crosses_track[traffic_light.side][traffic_light.direction]){
-      while (!track_is_safe){
-        // wait until the track is safe
-        sleep(1);
-      }
-    }
+    
 
     //  - lock the right mutex(es)
     int size;
@@ -364,6 +375,14 @@ static void* manage_light(void* arg)
     for (int i = 0; i < size; i++) {
       if (pthread_mutex_lock(mutexes[i]) != 0) {
         perror("Mutex lock failed");
+      }
+    }
+
+    if (crosses_track[traffic_light.side][traffic_light.direction]){
+      fprintf(stderr, "Traffic Light %d %d is waiting for the track to be safe\n", traffic_light.side, traffic_light.direction);
+      while (!track_is_safe){
+        // wait until the track is safe
+        sleep(1);
       }
     }
 
