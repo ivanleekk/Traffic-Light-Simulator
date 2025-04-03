@@ -10,34 +10,36 @@
 #define END_TIME 40
 
 // Assuming CROSS_TIME = 5
-// Train 0 arrives at t=10, duration 8. track_is_safe becomes false at t=10.
-// Signal turns on at t = 10 + 5 = 15.
-// Signal turns off at t = 15 + 8 = 23. track_is_safe becomes true at t=23.
+// Train 0: arrives t=8, duration 6. track_is_safe=false @ t=8. Signal on @ t=13, off @ t=19. track_is_safe=true @ t=19.
+// Train 1: arrives t=21, duration 5. track_is_safe=false @ t=21. Signal on @ t=26, off @ t=31. track_is_safe=true @ t=31.
 
 // the array of car arrivals for the intersection
 const Car_Arrival input_car_arrivals[] = {
-  // Before train arrival effect (t=0)
-  {0, SOUTH, RIGHT,    0},  // Safe path, should go quickly
-  {1, EAST,  STRAIGHT, 1},  // Safe path
+  // Just before Train 0 effect (t=8)
+  {0, SOUTH, STRAIGHT, 6}, // Crosses railway, should pass before t=8/13
+  {1, EAST,  LEFT,     7}, // Crosses railway, should pass before t=8/13
 
+  // During Train 0 (t=8 to t=19)
+  {2, WEST,  STRAIGHT, 9},  // Safe path
+  {3, SOUTH, LEFT,     10}, // Crosses railway, MUST wait until t=19
+  {4, EAST,  RIGHT,    14}, // Safe path
 
-  // During train arrival window (track_is_safe=false from t=3 to t=16)
-  {2, SOUTH, LEFT,     1},  // Crosses railway, arrives before track_is_safe=false but has to wait because of  car 1
-  {3, WEST,  LEFT,     2},  // Crosses railway, arrives just before track_is_safe=false{4, EAST,  RIGHT,    10}, // Safe path, should proceed if intersection clear
-  {4, EAST,  RIGHT,    3}, // Safe path, should proceed if intersection clear
-  {5, WEST,  STRAIGHT, 4}, // Safe path
-  {6, SOUTH, STRAIGHT, 5}, // Crosses railway, MUST wait until t=23
-  {7, EAST,  LEFT,     6}, // Crosses railway, MUST wait until t=23
-  {8, SOUTH, UTURN,    7}, // Safe path (Corrected), allowed if intersection clear
-  {9, WEST,  RIGHT,    9}, // Safe path
+  // Between trains (t=19 to t=21) - short window!
+  {5, WEST,  LEFT,     19}, // Crosses railway, should be allowed *just* as track becomes safe
+  {6, SOUTH, UTURN,    20}, // Safe path (Corrected), allowed if intersection clear
 
-  // After train has passed (t=16 onwards)
-  {10, SOUTH, LEFT,    16}, // Crosses railway, should be allowed now
-  {11, WEST,  LEFT,    17}  // Crosses railway, should be allowed now
+  // During Train 1 (t=21 to t=31)
+  {7, EAST,  STRAIGHT, 21}, // Safe path
+  {8, SOUTH, STRAIGHT, 22}, // Crosses railway, MUST wait until t=31
+  {9, WEST,  RIGHT,    27}, // Safe path
+
+  // After Train 1 (t=31 onwards)
+  {10, EAST,  LEFT,     31}  // Crosses railway, should be allowed now
 };
 
 // the array of train arrivals for the intersection
 const Train_Arrival input_train_arrivals[] = {
-  {0, 8, 3} // Train 0: duration 8, arrives at time 3
+  {0, 6, 8},  // Train 0: duration 6, arrives at time 8
+  {1, 5, 21} // Train 1: duration 5, arrives at time 21
 };
 #endif
