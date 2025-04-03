@@ -378,7 +378,7 @@ static void* manage_light(void* arg)
       }
     }
 
-    if (crosses_track[traffic_light.side][traffic_light.direction]){
+    if (crosses_track[traffic_light.side][traffic_light.direction] && !track_is_safe){
       fprintf(stderr, "Traffic Light %d %d is waiting for the track to be safe\n", traffic_light.side, traffic_light.direction);
       while (!track_is_safe){
         // wait until the track is safe
