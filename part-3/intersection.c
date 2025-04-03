@@ -95,7 +95,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
   if (traffic_light.side == SOUTH){
     if (traffic_light.direction == UTURN){
       *pSize = 1;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -104,7 +104,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       return mutexes;
     } else if (traffic_light.direction == LEFT){
       *pSize = 2;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -114,7 +114,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -125,7 +125,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       return mutexes;
     } else if (traffic_light.direction == RIGHT){
       *pSize = 1;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -140,7 +140,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
   } else if (traffic_light.side == WEST) {
     if (traffic_light.direction == LEFT){
       *pSize = 3;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -151,7 +151,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -162,7 +162,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       return mutexes;
     } else if (traffic_light.direction == RIGHT){
       *pSize = 1;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -176,7 +176,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
   } else if (traffic_light.side == EAST) {
     if (traffic_light.direction == LEFT){
       *pSize = 3;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -187,7 +187,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
      *pSize = 2;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)mmalloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
@@ -197,7 +197,7 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       return mutexes;
     } else if (traffic_light.direction == RIGHT){
      *pSize = 1;
-      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * (pthread_mutex_t*));
+      pthread_mutex_t** mutexes = (pthread_mutex_t**)malloc(*pSize * sizeof(pthread_mutex_t*));
       if (mutexes == NULL) {
         perror("Memory allocation failed");
         exit(EXIT_FAILURE);
