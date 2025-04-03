@@ -468,6 +468,9 @@ static void create_threads(pthread_t manage_threads[4][4], pthread_t* manage_rai
       if (side == SOUTH && direction == STRAIGHT){
         crosses_track[side][direction] = true;
       }
+      if (side == SOUTH && direction == LEFT){
+        crosses_track[side][direction] = true;
+      }
       if(pthread_create(&manage_threads[side][direction], NULL, manage_light, &lights[side][direction])!=0){
         perror("Creation of thread failed.");
         exit(EXIT_FAILURE);
