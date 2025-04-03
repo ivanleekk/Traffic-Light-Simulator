@@ -85,6 +85,9 @@ static pthread_mutex_t mutex_clique_G = PTHREAD_MUTEX_INITIALIZER;
 // static pthread_mutex_t mutex_train_east = PTHREAD_MUTEX_INITIALIZER;
 // static pthread_mutex_t mutex_train_west = PTHREAD_MUTEX_INITIALIZER;
 
+static pthread_cond_t track_sade_cond = PTHREAD_COND_INITIALIZER;
+static pthread_mutex_t track_mutex = PTHREAD_MUTEX_INITIALIZER;
+
 
 
 static bool supply_complete = false;
@@ -111,10 +114,12 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       }
       mutexes[0] = &mutex_clique_G;
       mutexes[1] = &mutex_clique_D;
+      pthread_mutex_lock(&track_mutex);
       while (!track_is_safe){
         // wait until the track is safe
-        sleep(1);
+        pthread_cond_wait(&track_sade_cond, &track_mutex);
       }
+      pthread_mutex_unlock(&track_mutex);
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
@@ -126,10 +131,12 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_A;
       mutexes[1] = &mutex_clique_E;
       mutexes[2] = &mutex_clique_F;
+      pthread_mutex_lock(&track_mutex);
       while (!track_is_safe){
         // wait until the track is safe
-        sleep(1);
+        pthread_cond_wait(&track_sade_cond, &track_mutex);
       }
+      pthread_mutex_unlock(&track_mutex);
       return mutexes;
     } else if (traffic_light.direction == RIGHT){
       *pSize = 1;
@@ -156,10 +163,12 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_A;
       mutexes[1] = &mutex_clique_D;
       mutexes[2] = &mutex_clique_E;
+      pthread_mutex_lock(&track_mutex);
       while (!track_is_safe){
         // wait until the track is safe
-        sleep(1);
+        pthread_cond_wait(&track_sade_cond, &track_mutex);
       }
+      pthread_mutex_unlock(&track_mutex);
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
       *pSize = 3;
@@ -196,10 +205,12 @@ pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
       mutexes[0] = &mutex_clique_C;
       mutexes[1] = &mutex_clique_F;
       mutexes[2] = &mutex_clique_G;
+      pthread_mutex_lock(&track_mutex);
       while (!track_is_safe){
         // wait until the track is safe
-        sleep(1);
+        pthread_cond_wait(&track_sade_cond, &track_mutex);
       }
+      pthread_mutex_unlock(&track_mutex);
       return mutexes;
     } else if (traffic_light.direction == STRAIGHT){
      *pSize = 2;
@@ -379,11 +390,13 @@ static void* manage_light(void* arg)
     }
 
     if (crosses_track[traffic_light.side][traffic_light.direction]){
-      fprintf(stderr, "Traffic Light %d %d is waiting for the track to be safe\n", traffic_light.side, traffic_light.direction);
+      fprintf(stderr, "traffic light %d %d is waiting for the track to be safe\n", traffic_light.side, traffic_light.direction);
+      pthread_mutex_lock(&track_mutex);
       while (!track_is_safe){
         // wait until the track is safe
-        sleep(1);
+        pthread_cond_wait(&track_sade_cond, &track_mutex);
       }
+      pthread_mutex_unlock(&track_mutex);
     }
 
     //  - make the traffic light turn green
@@ -441,7 +454,10 @@ static void* manage_railway()
       }
     };
     // - update relevant conditions
+    pthread_mutex_lock(&track_mutex);
     track_is_safe = false;
+    pthread_mutex_unlock(&track_mutex);
+    
     // pthread_mutex_lock(&mutex_train_east);
     // pthread_mutex_lock(&mutex_train_west);
     // - sleep for CROSS_TIME seconds (to let cars leave the intersection)
@@ -459,7 +475,11 @@ static void* manage_railway()
     // pthread_mutex_unlock(&mutex_train_east);
     // pthread_mutex_unlock(&mutex_train_west);
     // - notify traffic lights that passage is allowed
+    pthread_mutex_lock(&track_mutex);
     track_is_safe = true;
+    pthread_cond_broadcast(&track_sade_cond);
+    pthread_mutex_unlock(&track_mutex);
+    
     train_index++;
 
   }
