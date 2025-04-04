@@ -20,8 +20,7 @@
  #include "arrivals.h"
  #include "input.h"
  #include "intersection_time.h"
- 
- // TODO: Global variables: mutexes, conditions, data structures, etc...
+
  
  // Struct to represent a traffic light
  typedef struct {
@@ -47,6 +46,13 @@
   * arrived
   */
  static Car_Arrival curr_car_arrivals[4][4][20];
+
+/*
+* crosses_track[][][]
+*
+* A 2D array that defines whether a traffic light crosses the track or not.
+* The first index is Side, the second index is Direction
+*/
  
  static bool crosses_track[4][4];
  
@@ -82,8 +88,8 @@
  static pthread_mutex_t mutex_clique_E = PTHREAD_MUTEX_INITIALIZER;
  static pthread_mutex_t mutex_clique_F = PTHREAD_MUTEX_INITIALIZER;
  static pthread_mutex_t mutex_clique_G = PTHREAD_MUTEX_INITIALIZER;
- // static pthread_mutex_t mutex_train_east = PTHREAD_MUTEX_INITIALIZER;
- // static pthread_mutex_t mutex_train_west = PTHREAD_MUTEX_INITIALIZER;
+
+ // Condition variable for track safety
  static pthread_cond_t track_safe_cond = PTHREAD_COND_INITIALIZER;
  static pthread_mutex_t track_mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -93,6 +99,13 @@
  static bool supply_complete = false;
  static bool train_supply_complete = false;
  
+  /*
+  * get_mutexes()
+  *
+  * A function that returns an array of pointers to the mutexes that the traffic
+  * light must lock. The first argument is the traffic light, the second is a
+  * pointer to an integer that will be set to the size of the array.
+  */
  pthread_mutex_t** get_mutexes(TrafficLight traffic_light, int* pSize) {
    // Returns an array containing pointers to mutexes that the traffic light must lock.
    if (traffic_light.side == SOUTH){
@@ -285,7 +298,12 @@
    return (0);
  }
  
- // Check if all cars have been handled correctly
+ /*
+  * arrivals_handled()
+  *
+  * A function that returns true if all car arrivals have been handled and false
+  * otherwise.
+  */
  static bool arrivals_handled() {
    
    if (!supply_complete) {
@@ -343,11 +361,8 @@
      exit(EXIT_FAILURE);
    };
    ts.tv_sec += END_TIME;
-   // fprintf(stderr, "We entered a thread %d %d\n", traffic_light.side, traffic_light.direction);
-   // while not all arrivals have been handled, repeatedly:
    while (!arrivals_handled()){
      //  - wait for an arrival using the semaphore for this traffic light
-     // fprintf(stderr, "Traffic Light %d %d is waiting for semaphore\n", traffic_light.side, traffic_light.direction);
      if (sem_timedwait(&car_sem[traffic_light.side][traffic_light.direction],&ts) == -1){
        if(errno == ETIMEDOUT){
          return 0;
@@ -359,7 +374,7 @@
      };
 
      if (crosses_track[traffic_light.side][traffic_light.direction] && !track_is_safe){
-      // fprintf(stderr, "Traffic Light %d %d is waiting for the track to be safe\n", traffic_light.side, traffic_light.direction);
+         // if the traffic light crosses the track, we need to wait for the track to be safe
       pthread_mutex_lock(&track_mutex);
        while (!track_is_safe) {
          pthread_cond_wait(&track_safe_cond, &track_mutex);
@@ -375,33 +390,34 @@
        mutexes = get_mutexes(traffic_light, &size);
        bool acquire_mutex = true;
        for (int i = 0; i < size; i++) {
-         // fprintf(stderr, "Traffic Light %d %d is trying to lock mutex %d\n", traffic_light.side, traffic_light.direction, i);
          int locked = pthread_mutex_trylock(mutexes[i]);
          if (locked != 0) {
            acquire_mutex = false;
            for (int j = 0; j < i; j++) {
-             // fprintf(stderr, "Traffic Light %d %d had to unlock mutex %d\n", traffic_light.side, traffic_light.direction, j);
              int unlocked = pthread_mutex_unlock(mutexes[j]);
              if (unlocked != 0) {
                perror("Mutex unlock failed");
              }
            }
-           // perror("Mutex lock failed");
+           perror("Mutex lock failed");
            break;
          }
        }
  
        if (!acquire_mutex) {
-         // fprintf(stderr, "Traffic Light %d %d could not acquire all mutexes\n", traffic_light.side, traffic_light.direction);
+        // if we couldn't lock the mutexes, we need to wait for the track to be safe
+        // sleep for 1s before trying again
          free(mutexes);
          sleep(1);
          continue;
        }
  
        if (crosses_track[traffic_light.side][traffic_light.direction]) {
+        // if the traffic light crosses the track, we need to check if the track is safe
+        // if the track is not safe, we need to wait for it to be safe using the
+        // condition variable
         pthread_mutex_lock(&track_mutex);
         if (!track_is_safe) {
-          // Release mutexes and wait again
           for (int i = 0; i < size; i++) {
             pthread_mutex_unlock(mutexes[i]);
           }
@@ -410,7 +426,7 @@
             pthread_cond_wait(&track_safe_cond, &track_mutex);
           }
           pthread_mutex_unlock(&track_mutex);
-          continue; // Retry locking mutexes
+          continue; 
         }
         pthread_mutex_unlock(&track_mutex);
       }
@@ -450,8 +466,6 @@
   */
  static void* manage_railway()
  {
-     // fprintf(stderr, "We entered a train thread\n");
-   // TODO: 
    int train_index = 0;
    struct timespec ts;
    if (clock_gettime(CLOCK_REALTIME, &ts)==-1){
@@ -471,13 +485,11 @@
          exit(EXIT_FAILURE);
        }
      };
-     // - update relevant conditions
-     pthread_mutex_lock(&track_mutex);
-      track_is_safe = false;
-      pthread_mutex_unlock(&track_mutex);
+    // - update relevant conditions
+    pthread_mutex_lock(&track_mutex);
+    track_is_safe = false;
+    pthread_mutex_unlock(&track_mutex);
 
-     // pthread_mutex_lock(&mutex_train_east);
-     // pthread_mutex_lock(&mutex_train_west);
      // - sleep for CROSS_TIME seconds (to let cars leave the intersection)
      sleep(CROSS_TIME);
      // - turn the railway crossing signals on
@@ -490,8 +502,6 @@
      printf("railway signal turns off at time %d\n",
      get_time_passed());
      // - update relevant conditions
-     // pthread_mutex_unlock(&mutex_train_east);
-     // pthread_mutex_unlock(&mutex_train_west);
      // - notify traffic lights that passage is allowed
       pthread_mutex_lock(&track_mutex);
       track_is_safe = true;
@@ -515,6 +525,7 @@
      for (int direction = 0; direction <3; direction++){ //Ignore U-TURN as there is only one of them and we will treat it individually.
        TrafficLight traffic_light = {side, direction};
        lights[side][direction] = traffic_light;
+       // sets the 4 paths that cross the track
        if (side == EAST && direction == LEFT){
          crosses_track[side][direction] = true;
        }
@@ -619,12 +630,12 @@
    if (pthread_mutex_destroy(&mutex_clique_G) != 0) {
      perror("Mutex_G destruction failed");
    }
-   // if (pthread_mutex_destroy(&mutex_train_east) != 0){
-   //   perror("Mutex_train destruction failed");
-   // }
-   // if (pthread_mutex_destroy(&mutex_train_west) != 0){
-   //   perror("Mutex_train destruction failed");
-   // }
+   if (pthread_mutex_destroy(&track_mutex) != 0) {
+     perror("Track mutex destruction failed");
+   }
+    if (pthread_cond_destroy(&track_safe_cond) != 0) {
+      perror("Condition variable destruction failed");
+    }
  }
  
  
@@ -677,4 +688,3 @@
  
    return 0;
  }
- 
